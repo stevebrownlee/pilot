@@ -1,0 +1,23 @@
+# Metadata for the Spec Reviewer agent.
+# This file plus body.md compose the full agent definition. The installer
+# reads both and emits target-specific files (e.g. .claude/agents/<slug>.md
+# for Claude Code).
+
+slug: spec-reviewer
+name: Spec Reviewer
+gate: "1"
+model_tier: standard
+description: |
+  Five-check quality gate on a spec before any planning work begins.
+
+# Tools the agent is permitted to call. The installer maps these to each
+# target's tool naming conventions. Standard set covers most agents; tighten
+# (e.g. drop Write for review-only agents) per agent role.
+tools:
+  - Read
+  - Glob
+  - Grep
+
+# Whether this agent maintains persistent memory under agent-memory/<slug>/.
+# Memory is JIT-loaded on agent invocation and accumulates across runs.
+memory: false

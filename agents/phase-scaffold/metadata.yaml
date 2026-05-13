@@ -1,0 +1,26 @@
+# Metadata for the Phase Scaffold agent.
+# This file plus body.md compose the full agent definition. The installer
+# reads both and emits target-specific files (e.g. .claude/agents/<slug>.md
+# for Claude Code).
+
+slug: phase-scaffold
+name: Phase Scaffold
+gate: "3 (mechanical)"
+model_tier: fast
+description: |
+  Executes mechanical/boilerplate phases where the work is high-volume and low-judgment.
+
+# Tools the agent is permitted to call. The installer maps these to each
+# target's tool naming conventions. Standard set covers most agents; tighten
+# (e.g. drop Write for review-only agents) per agent role.
+tools:
+  - Read
+  - Glob
+  - Grep
+  - Edit
+  - Write
+  - Bash
+
+# Whether this agent maintains persistent memory under agent-memory/<slug>/.
+# Memory is JIT-loaded on agent invocation and accumulates across runs.
+memory: false

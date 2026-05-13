@@ -1,0 +1,26 @@
+# PILOT — gitignore for the framework repo itself.
+#
+# When PILOT is dropped into a user's project, those projects have their own
+# gitignore. This file is for the PILOT framework repository.
+
+# OS / editor cruft
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Test artifacts (we use /tmp for installer smoke tests)
+.test-project/
+
+# Compiled output should never appear inside the framework repo, but if a
+# developer accidentally runs the installer from here, ignore the result.
+.claude/
+.cursor/
+.codex/
+.agent/
+.roomodes
+.roo/
+
+# Per-developer state never goes in the repo
+.pilot-local/

@@ -1,0 +1,6 @@
+{
+  "_comment": "STUB — schema to be defined in slice (b) of the v1 build. See protocols/progress-schema.md for the contract.",
+  "spec_id": "0000",
+  "spec_name": "example",
+  "phases": []
+}

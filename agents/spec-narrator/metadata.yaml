@@ -1,0 +1,26 @@
+# Metadata for the Spec Narrator agent.
+# This file plus body.md compose the full agent definition. The installer
+# reads both and emits target-specific files (e.g. .claude/agents/<slug>.md
+# for Claude Code).
+
+slug: spec-narrator
+name: Spec Narrator
+gate: "post-2, pre-3"
+model_tier: standard
+description: |
+  Writes the rationale.md companion to progress.json. Calibrated to the
+  developer profile (granularity vector across architectural layers).
+  Runs only in --review and --paired modes; skipped in --autonomous mode.
+
+# Narrator reads the spec and progress.json, reads the developer profile,
+# then writes a markdown rationale doc. No execution, no edits to source
+# code or progress state.
+tools:
+  - Read
+  - Glob
+  - Grep
+  - Write
+
+# Whether this agent maintains persistent memory under agent-memory/<slug>/.
+# Memory is JIT-loaded on agent invocation and accumulates across runs.
+memory: false
