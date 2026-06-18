@@ -21,3 +21,7 @@ tools:
 # Whether this agent maintains persistent memory under agent-memory/<slug>/.
 # Memory is JIT-loaded on agent invocation and accumulates across runs.
 memory: true
+
+# Whether this agent uses Engrams MCP for cross-cutting project knowledge.
+# Only active when the installer was run with --with-engrams.
+engrams_integration: true

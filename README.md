@@ -15,42 +15,109 @@ gets out of the way.
 
 ## Setup
 
-### 1. Clone PILOT
-
-Clone the PILOT repository anywhere on your machine — it does **not**
-need to live inside your project.
+### 1. Drop Pilot into your project
 
 ```bash
-git clone https://github.com/YOUR-ORG/pilot.git ~/tools/pilot
+cd your-project/
+git clone https://github.com/YOUR-ORG/pilot.git .pilot
+# or copy the .pilot/ directory directly into your project root
 ```
+
+After this, your project contains a `.pilot/` directory alongside your
+code.
 
 ### 2. Run the installer
 
-Point the installer at your project with `--project`:
-
 ```bash
-~/tools/pilot/bin/install.sh --target claude --project ~/Code/your-project
+# Claude Code
+.pilot/bin/install.sh --target claude
+
+# Antigravity IDE
+.pilot/bin/install.sh --target antigravity
+
+# Zoo Code
+.pilot/bin/install.sh --target zoo
 ```
 
-In v1, only `--target claude` (Claude Code) is fully wired. Other
-targets are planned (`roo`, `cursor`, `codex`, `antigravity`).
+Three targets are fully wired in v1: `claude` (Claude Code),
+`antigravity` (Google Antigravity IDE), and `zoo` (Zoo Code).
+Other targets are planned (`cursor`, `codex`).
 
 The installer:
 
 - Compiles the agent and command source files into the layout your AI
-  tool expects (`.claude/agents/`, `.claude/commands/`, `AGENTS.md`)
+  tool expects (`.claude/agents/`, `.claude/commands/`, `AGENTS.md`
+  for Claude Code; `.antigravity/agents/`, `.agents/workflows/`,
+  `AGENTS.md` for Antigravity — workflows become slash commands via
+  `/workflow-name`)
 - Creates `~/.pilot/` for per-developer state (skip log, profile)
 - Is **idempotent** — safe to re-run after PILOT updates
 
 Installer flags:
 
-| Flag          | Purpose                                                              |
-|---------------|----------------------------------------------------------------------|
-| `--target`    | Required. One of `claude`, `roo`, `cursor`, `codex`, `antigravity`  |
-| `--project`   | Required. Path to the project directory where PILOT will be installed|
-| `--dry-run`   | Show what would be written; don't write                              |
-| `--force`     | Overwrite files even if they look user-modified                      |
-| `--help`      | Show usage                                                           |
+| Flag             | Purpose                                                                      |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `--target`       | Required. One of `claude`, `antigravity`, `zoo`, `cursor`, `codex`           |
+| `--with-engrams` | Enable Engrams MCP integration (see below)                                   |
+| `--dry-run`      | Show what would be written; don't write                                      |
+| `--force`        | Overwrite files even if they look user-modified                              |
+| `--help`         | Show usage                                                                   |
+
+### 2a. (Optional) Enable Engrams integration
+
+[Engrams](https://github.com/your-org/engrams-mcp) is a cross-cutting
+project knowledge store — decisions, patterns, progress, and active
+context — that PILOT agents can query and update during the pipeline.
+
+To enable it, pass `--with-engrams` when you run the installer:
+
+```bash
+.pilot/bin/install.sh --target claude --with-engrams
+```
+
+What `--with-engrams` does:
+
+1. Writes `.pilot/config.json` with `engrams_workspace_id` set to the
+   current working directory (the absolute path your agents pass to
+   every Engrams tool call).
+2. Merges an `engrams` entry into the target's MCP config file so your
+   AI tool starts the Engrams MCP server automatically:
+   - `--target claude` → `.mcp.json` at the project root
+   - `--target antigravity` → `~/.gemini/config/mcp_config.json` (global)
+   - `--target zoo` → `.roo/mcp.json` at the project root
+3. Adds `.pilot/config.json` to `.git/info/exclude` so it stays
+   machine-local (each developer runs the installer once on their own
+   machine to set their own `workspace_id`).
+
+**Prerequisites:**
+
+- `uv` must be installed (`brew install uv` or `pip install uv`)
+- The Engrams MCP package is installed automatically via
+  `uvx --reinstall --from engrams-mcp engrams-mcp`
+
+**Re-running on a new machine:** `--with-engrams` is install-only.
+Once enabled, Engrams stays active until you manually remove the
+`engrams` entry from the target's MCP config file (`.mcp.json` for
+Claude Code; `~/.gemini/config/mcp_config.json` for Antigravity). If
+you clone the project on a new machine, re-run the installer with
+`--with-engrams` to write a fresh `.pilot/config.json` with the
+correct absolute path for that machine.
+
+**Which agents use Engrams:** The five pipeline agents that benefit
+from cross-session project knowledge have `engrams_integration: true`
+in their `metadata.yaml`:
+
+- `implementation-orchestrator` — loads context at Gate 0, logs
+  decisions after Gate 5
+- `spec-json-builder` — queries decisions during decomposition
+- `spec-reviewer` — checks for conflicts with accepted decisions
+- `code-reviewer` — queries patterns before review, logs new patterns
+  after
+- `phase-implementer` — consumes context passed from the orchestrator
+
+Agents without `engrams_integration: true` (scaffold, debugger,
+composer, narrator) are unaffected regardless of whether Engrams is
+installed.
 
 ### 3. Customize `AGENTS.md`
 
@@ -59,15 +126,19 @@ it to reflect your project:
 
 ```markdown
 ## Project overview
+
 <one paragraph about what you're building and your stack>
 
 ## Architecture invariants
+
 <rules the agents must never violate>
 
 ## Code validation commands
+
 <commands the agents run at gate checks>
 
 ## Commit exclusions
+
 <paths that should never be staged>
 ```
 
@@ -84,20 +155,7 @@ The profile lives at `~/.pilot/profile.md` and drives PILOT's
 pedagogical calibration. It's optional — without it, PILOT operates in
 neutral default mode. With it, explanations are tuned to your level.
 
-PILOT has three operating modes for running the pipeline:
-
-- **`--autonomous`** *(default)* — PILOT runs end-to-end without
-  pausing. No explanations, no questions. Pure throughput.
-- **`--review`** — PILOT still runs the full pipeline, but pauses
-  between phases to present a rationale document and answer questions
-  about the decisions it made. Good for developers who want visibility
-  without slowing the work down.
-- **`--paired`** — Adds comprehension checks on top of `--review`.
-  PILOT asks targeted questions to confirm you understood the key
-  concepts in each phase. Good for developers actively learning a new
-  stack or pattern.
-
-You only need a profile if you plan to use `--review` or `--paired` mode.
+You only need this if you plan to use `--review` or `--paired` mode.
 For pure `--autonomous` use, skip it.
 
 ---
@@ -122,16 +180,18 @@ That's the whole framework in two commands.
 
 ### Commands
 
-| Command            | What it does                                                    |
-|--------------------|-----------------------------------------------------------------|
-| `/spec-compose`    | Interactive spec authoring; walks you through the nine sections |
-| `/spec-implement`  | Run the full pipeline for a spec, Gate 0 through Gate 5         |
-| `/spec-resume`     | Resume an in-progress or interrupted pipeline                   |
-| `/commit`          | Manual commit following PILOT's commit-message protocol         |
-| `/pr-annotate`     | Review an external PR with inline annotations                   |
-| `/validate`        | Run all validation commands from `AGENTS.md`                    |
-| `/profile-init`    | Initialize your developer profile at `~/.pilot/profile.md`      |
-| `/profile-review`  | Process suggested profile updates from the calibration loop     |
+| Command           | What it does                                                    |
+| ----------------- | --------------------------------------------------------------- |
+| `/spec-compose`   | Interactive spec authoring; walks you through the nine sections |
+| `/spec-implement` | Run the full pipeline for a spec, Gate 0 through Gate 5         |
+| `/spec-resume`    | Resume an in-progress or interrupted pipeline                   |
+| `/commit`         | Manual commit following PILOT's commit-message protocol         |
+| `/pr-annotate`    | Review an external PR with inline annotations                   |
+| `/validate`       | Run all validation commands from `AGENTS.md`                    |
+| `/review`         | Final code review against project rules before PR               |
+| `/simplify`       | Find and eliminate structural redundancy in branch changes       |
+| `/profile-init`   | Initialize your developer profile at `~/.pilot/profile.md`      |
+| `/profile-review` | Process suggested profile updates from the calibration loop     |
 
 ### Modes
 
@@ -144,11 +204,11 @@ That's the whole framework in two commands.
 /spec-implement 0001 --paired     (review + comprehension checks)
 ```
 
-| Mode             | Pipeline runs | Rationale doc | Pauses between phases | Comprehension checks |
-|------------------|---------------|---------------|-----------------------|----------------------|
-| `--autonomous`   | yes           | no            | no                    | no                   |
-| `--review`       | yes           | yes           | yes (Q&A)             | no                   |
-| `--paired`       | yes           | yes           | yes                   | yes                  |
+| Mode           | Pipeline runs | Rationale doc | Pauses between phases | Comprehension checks |
+| -------------- | ------------- | ------------- | --------------------- | -------------------- |
+| `--autonomous` | yes           | no            | no                    | no                   |
+| `--review`     | yes           | yes           | yes (Q&A)             | no                   |
+| `--paired`     | yes           | yes           | yes                   | yes                  |
 
 **Switching modes mid-spec:** `/spec-resume <id> --review` switches an
 already-running spec into review mode (e.g., when you hit unfamiliar
@@ -243,21 +303,21 @@ Five layers × five levels:
 - architecture: peer-level
 ```
 
-| Layer          | Covers                                                  |
-|----------------|---------------------------------------------------------|
-| `idiom`        | Language constructs (closures, async, generics)         |
-| `function`     | How functions and modules are decomposed                |
-| `data-flow`    | How data moves between functions/modules                |
-| `system`       | How components interact at the system boundary          |
-| `architecture` | Why the overall shape was chosen                        |
+| Layer          | Covers                                          |
+| -------------- | ----------------------------------------------- |
+| `idiom`        | Language constructs (closures, async, generics) |
+| `function`     | How functions and modules are decomposed        |
+| `data-flow`    | How data moves between functions/modules        |
+| `system`       | How components interact at the system boundary  |
+| `architecture` | Why the overall shape was chosen                |
 
-| Level         | At this depth, content is...                                          |
-|---------------|-----------------------------------------------------------------------|
-| `skip`        | omitted entirely                                                      |
-| `skim`        | one line                                                              |
-| `moderate`    | a paragraph, the why not the how                                      |
-| `deep`        | full explanation with examples and trade-offs                         |
-| `peer-level`  | discussion as between senior engineers                                |
+| Level        | At this depth, content is...                  |
+| ------------ | --------------------------------------------- |
+| `skip`       | omitted entirely                              |
+| `skim`       | one line                                      |
+| `moderate`   | a paragraph, the why not the how              |
+| `deep`       | full explanation with examples and trade-offs |
+| `peer-level` | discussion as between senior engineers        |
 
 A junior developer might set everything to `deep` or `peer-level`. A
 staff engineer might set `idiom: skip` and `function: skim` and only
@@ -352,35 +412,50 @@ yours; PILOT only suggests.
 ## File layout
 
 ```
-~/tools/pilot/               (the cloned PILOT repo — outside your project)
-  agents/                    (agent definitions)
-  commands/                  (slash commands)
-  protocols/                 (shared contracts)
-  templates/                 (example specs, profiles, etc.)
-  bin/install.sh             (the installer)
-  AGENTS.md                  (default that gets copied to project root)
-
 your-project/
   AGENTS.md                  (your project's contract with PILOT — edit this)
-  .claude/                   (generated by installer; don't edit)
+  .pilot/                    (the framework; don't edit unless contributing)
+    agents/                  (agent definitions)
+    commands/                (slash commands)
+    protocols/               (shared contracts)
+    rules/                   (project-specific rules — you add these)
+    specs/                   (feature specs — you add these)
+    templates/               (example specs, profiles, etc.)
+    bin/
+      install.sh             (the installer)
+      targets/
+        claude.sh            (Claude Code target)
+        antigravity.sh       (Antigravity IDE target)
+    config.json              (machine-local; written by --with-engrams; gitignored)
+    AGENTS.md                (default that gets copied to project root)
+  .claude/                   (generated by installer for --target claude; don't edit)
     agents/
     commands/
+  .antigravity/              (generated by installer for --target antigravity; don't edit)
+    agents/
+  .agents/                   (Antigravity shared config; workflows become slash commands)
+    workflows/               (generated by installer for --target antigravity; don't edit)
+  protocols/                         (copied from .pilot/protocols/ by installer)
+  .mcp.json                  (Claude Code MCP config; engrams entry added by --with-engrams)
   specs/                     (your specs live here, at project root)
     0001-feature.md
     0001-feature.progress.json
-  rules/                     (project-specific rules — you add these)
-
-~/.pilot/                    (per-developer state; outside the project)
-  profile.md
-  skip-log.md
+  ~/.pilot/                  (per-developer state; outside the project)
+    profile.md
+    skip-log.md
 ```
+
+> **Antigravity MCP config** lives outside the project tree at
+> `~/.gemini/config/mcp_config.json`. The installer creates this file
+> (and its parent directory) automatically when you run
+> `.pilot/bin/install.sh --target antigravity --with-engrams`.
 
 ---
 
 ## Troubleshooting
 
 **`/spec-implement` says "spec not found".** The spec file must be at
-`specs/<ID>-<name>.md` at your project root (not inside `pilot/`).
+`specs/<ID>-<name>.md` at your project root (not inside `.pilot/`).
 Check the path the installer reports.
 
 **Pipeline halts with `[blocked]`.** Read the `blocked_reason` in
@@ -407,6 +482,18 @@ or you're speed-skipping (decline; the wipe resets the counter).
 there are uncommitted changes from outside the pipeline. Commit or
 stash, then re-run.
 
+**Engrams tools not available in agents.** Check that you ran the
+installer with `--with-engrams`. For Claude Code, verify `.mcp.json`
+contains an `engrams` entry. For Antigravity, verify
+`~/.gemini/config/mcp_config.json` contains an `engrams` entry. If
+`.pilot/config.json` is missing, re-run the installer with
+`--with-engrams` from the project root.
+
+**Engrams `workspace_id` points to the wrong directory.** This happens
+when `.pilot/config.json` was written on a different machine or after
+moving the project. Re-run `.pilot/bin/install.sh --target <name>
+--with-engrams` from the correct project root to overwrite it.
+
 ---
 
 ## Framework conventions
@@ -428,13 +515,13 @@ should follow them.
 
 ## Targets supported
 
-| Target       | v1 status   | Notes                                    |
-|--------------|-------------|------------------------------------------|
-| Claude Code  | working     | Reference target; full fidelity          |
-| Roo Code     | planned     | Compiles to custom modes                 |
-| Cursor       | planned     | Compiles to rules + documented prompts   |
-| Codex CLI    | planned     | Compiles to subagents + custom prompts   |
-| Antigravity  | planned     | Compiles to skills + workflows           |
+| Target      | v1 status | Notes                                                                              |
+| ----------- | --------- | ---------------------------------------------------------------------------------- |
+| Claude Code | working   | Reference target; full fidelity; `--target claude`                                 |
+| Antigravity | working   | Google Antigravity IDE; `--target antigravity`                                     |
+| Zoo Code    | working   | Compiles to `.roomodes` + `.roo/` system prompts; `--target zoo`                   |
+| Cursor      | planned   | Compiles to rules + documented prompts                                             |
+| Codex CLI   | planned   | Compiles to subagents + custom prompts                                             |
 
 ---
 

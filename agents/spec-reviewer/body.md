@@ -164,6 +164,10 @@ For the section as a whole:
   whatever`) → `severe`, category `verify-placeholder`
 - Feature has user-facing behavior but no manual verification step →
   `moderate`, category `verify-no-manual`
+- Feature has user-facing ACs (any `Then` clause describing rendered
+  content, navigation, form state, or visibility) but Verification
+  strategy contains no `agent-browser` commands → `moderate`, category
+  `verify-no-browser`
 
 ### Cross-cutting checks
 
@@ -215,11 +219,11 @@ say what needs to change.>
 
 <If no findings: write "_No findings._" and skip the table.>
 
-| ID | Severity | Category | Location | Message |
-|----|----------|----------|----------|---------|
-| F-1 | severe | invariant-violation | Architecture, paragraph 2 | Architecture proposes direct prisma imports in route handlers; AGENTS.md invariant requires going through `lib/db/`. |
-| F-2 | moderate | ac-implementation-leak | AC-3 | Criterion mentions `bcrypt`; implementation details belong in Architecture, not AC. |
-| F-3 | minor | ac-title-length | AC-7 | Title is 94 characters; max is 80. |
+| ID  | Severity | Category               | Location                  | Message                                                                                                              |
+| --- | -------- | ---------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| F-1 | severe   | invariant-violation    | Architecture, paragraph 2 | Architecture proposes direct prisma imports in route handlers; AGENTS.md invariant requires going through `lib/db/`. |
+| F-2 | moderate | ac-implementation-leak | AC-3                      | Criterion mentions `bcrypt`; implementation details belong in Architecture, not AC.                                  |
+| F-3 | minor    | ac-title-length        | AC-7                      | Title is 94 characters; max is 80.                                                                                   |
 
 ## Recommended next steps
 
@@ -287,3 +291,17 @@ When the report is written:
   developer
 
 Your job ends when the report file exists.
+
+## Engrams context (when available)
+
+If the `mcp__engrams__*` tools are in your tool list, use them as described below.
+If they are not available, skip this section entirely — the pipeline works without them.
+
+**During Check 3 (Conflicts), before writing your report:**
+
+1. Read `.pilot/config.json` to get `engrams_workspace_id`.
+2. Query for prior decisions that might conflict with this spec:
+   - `mcp__engrams__search_decisions_fts(workspace_id=<id>, query_term=<spec domain keywords>)`
+   - `mcp__engrams__tool_check_planned_action(workspace_id=<id>, action_description=<spec summary>)`
+3. If `tool_check_planned_action` returns `blocked=true`, treat it as a Check 3 failure
+   and include the conflict details in your review report.

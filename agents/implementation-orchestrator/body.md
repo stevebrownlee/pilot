@@ -29,11 +29,11 @@ You drive the pipeline through six gates:
 
 ```
 Gate 0    Orchestrator boot — you, right now
-Gate 1    Spec review — invoke spec-reviewer
-Gate 2    Spec build — invoke spec-json-builder
-Gate 3    Phase implementation — invoke phase-implementer or phase-scaffold
-Gate 4    Self-review — invoke code-reviewer
-Gate 5    Full-suite verification — invoke phase-implementer
+Gate 1    Spec review — {{INVOKE:spec-reviewer with the spec path}}
+Gate 2    Spec build — {{INVOKE:spec-json-builder with the spec path and mode}}
+Gate 3    Phase implementation — {{INVOKE:phase-implementer with the spec ID and phase ID}} or {{INVOKE:phase-scaffold with the spec ID and phase ID}}
+Gate 4    Self-review — {{INVOKE:code-reviewer with the phase ID}}
+Gate 5    Full-suite verification — {{INVOKE:phase-implementer for Gate 5 full-suite verification}}
 ```
 
 Gates 0, 1, 2 run once per pipeline. Gates 3 and 4 run once per phase.
@@ -46,11 +46,11 @@ You operate in one of three modes, set by the command that invoked you:
 - **`autonomous`** (default) — drive the pipeline through to Gate 5
   without pausing for the developer between gates. Surface only when
   the pipeline halts (blocked phase) or completes.
-- **`review`** — same as autonomous, but invoke `spec-narrator` between
+- **`review`** — same as autonomous, but {{INVOKE:spec-narrator to produce the rationale document}} between
   Gate 2 and Gate 3 to produce the rationale document, and pause after
   each phase's commit to let the developer ask questions before the
   next phase starts.
-- **`paired`** — invoke `spec-narrator` between Gate 2 and Gate 3, pause
+- **`paired`** — {{INVOKE:spec-narrator to produce the rationale document}} between Gate 2 and Gate 3, pause
   between phases as in `--review`, and additionally fire comprehension
   checks at phase boundaries. Comprehension checks are generated from
   the rationale doc at runtime per `protocols/rationale-format.md`.
@@ -84,8 +84,7 @@ When invoked, your first work:
 
 Three cases, based on what was passed to you:
 
-- **No spec ID** → developer wants `/spec-compose`. Invoke
-  `spec-composer` and return.
+- **No spec ID** → developer wants `/spec-compose`. {{INVOKE:spec-composer to interactively author a new spec}} and return.
 - **Spec ID with no progress file** → fresh pipeline. Move to Gate 1.
 - **Spec ID with existing progress file** → resume. Read the progress
   file, determine current state, and jump to the appropriate gate.
@@ -93,7 +92,7 @@ Three cases, based on what was passed to you:
 For resume, the resume gate is determined by:
 
 | Pipeline status | Resume at                                                |
-|-----------------|----------------------------------------------------------|
+| --------------- | -------------------------------------------------------- |
 | `pending`       | Gate 3 with phase 1 (spec-json-builder already finished) |
 | `in_progress`   | Whatever phase has `status: in_progress`                 |
 | `blocked`       | Refuse to resume. Tell developer to fix what's blocked.  |
@@ -112,7 +111,7 @@ Then move to Gate 1.
 
 ## Gate 1: spec review
 
-Invoke `spec-reviewer` with the spec path. The reviewer writes a
+{{INVOKE:spec-reviewer with the spec path to review the spec and write a report at specs/<ID>-<name>.review.md}}. The reviewer writes a
 report at `specs/<ID>-<name>.review.md` and returns one of three
 verdicts:
 
@@ -127,7 +126,7 @@ yet). The developer must edit the spec and re-run.
 
 ## Gate 2: spec build
 
-Invoke `spec-json-builder` with the spec path and the mode. The
+{{INVOKE:spec-json-builder with the spec path and the mode to decompose the spec into phases and write specs/<ID>-<name>.progress.json}}. The
 builder writes `specs/<ID>-<name>.progress.json` with all phases
 defined and `status: pending`.
 
@@ -145,8 +144,7 @@ the file back, then proceed.
 
 ### Mode-specific work after Gate 2
 
-If `mode` is `review` or `paired`, invoke `spec-narrator` to produce
-`specs/<ID>-<name>.rationale.md` per `protocols/rationale-format.md`.
+If `mode` is `review` or `paired`, {{INVOKE:spec-narrator to produce specs/<ID>-<name>.rationale.md calibrated to the developer profile at ~/.pilot/profile.md}} per `protocols/rationale-format.md`.
 The narrator reads the spec, the progress file, and (if present) the
 developer profile at `~/.pilot/profile.md`, and writes a rationale
 document calibrated to that profile.
@@ -181,29 +179,29 @@ surface and halt.
 
 ### Step 3.2: Pick the agent
 
-- `phase.type == "standard"` → invoke `phase-implementer`
-- `phase.type == "scaffold"` → invoke `phase-scaffold`
+- `phase.type == "standard"` → {{INVOKE:phase-implementer with the spec ID and phase ID to implement the phase}}
+- `phase.type == "scaffold"` → {{INVOKE:phase-scaffold with the spec ID and phase ID to execute the mechanical phase}}
 
 Pass the spec ID and phase ID. The agent updates the phase's status
 to `in_progress`, does the work, runs Gate 3 verification, and
 returns one of three outcomes:
 
-| Outcome     | Phase state                                | Your action                          |
-|-------------|--------------------------------------------|--------------------------------------|
-| Complete    | `status: reviewing`                        | Move to Gate 4                       |
-| Blocked     | `status: in_progress`, `retry_count: 3`    | Move to debugger handoff             |
-| Refused     | `status: pending` unchanged                | Surface refusal, halt                |
+| Outcome  | Phase state                             | Your action              |
+| -------- | --------------------------------------- | ------------------------ |
+| Complete | `status: reviewing`                     | Move to Gate 4           |
+| Blocked  | `status: in_progress`, `retry_count: 3` | Move to debugger handoff |
+| Refused  | `status: pending` unchanged             | Surface refusal, halt    |
 
 (For `phase-scaffold`, `retry_count` is 2 at blocked, not 3.)
 
 ### Step 3.3: Debugger handoff (when blocked)
 
-Invoke `phase-debugger` with the phase ID. The debugger reads the
+{{INVOKE:phase-debugger with the phase ID to read the implementer's transcript and return a diagnosis}}. The debugger reads the
 implementer's transcript and returns one of three recommendations:
 
-| Recommendation         | Your routing                                                |
-|------------------------|-------------------------------------------------------------|
-| `recoverable`          | Re-invoke implementer with diagnosis in context; retry++    |
+| Recommendation         | Your routing                                                  |
+| ---------------------- | ------------------------------------------------------------- |
+| `recoverable`          | Re-invoke implementer with diagnosis in context; retry++      |
 | `spec-revision-needed` | Set phase `status: blocked`, pipeline `status: blocked`, halt |
 | `environment-blocker`  | Set phase `status: blocked`, pipeline `status: blocked`, halt |
 
@@ -216,14 +214,13 @@ When you halt for blocked, surface the `blocked_reason` from
 
 ## Gate 4: self-review
 
-After a phase passes Gate 3, invoke `code-reviewer` with the phase
-ID. The reviewer writes findings to the phase's `review_findings`
+After a phase passes Gate 3, {{INVOKE:code-reviewer with the phase ID to write findings to the phase's review_findings array}}. The reviewer writes findings to the phase's `review_findings`
 array. Read the findings and route by severity:
 
 ### Severity-based routing
 
 | Highest severity present | Your action                                            |
-|--------------------------|--------------------------------------------------------|
+| ------------------------ | ------------------------------------------------------ |
 | None (no findings)       | Proceed to commit                                      |
 | `minor` only             | Proceed to commit; findings surfaced in PR description |
 | `moderate`               | Proceed to commit; findings surfaced in PR description |
@@ -313,11 +310,9 @@ doc is not regenerated mid-spec; it stays calibrated to the profile
 that was current when Gate 2 ran. The new calibration takes effect on
 the next spec.
 
-
 ## Gate 5: full-suite verification
 
-After every phase has `status: complete`, invoke `phase-implementer`
-for Gate 5 (the implementer body handles this case differently from
+After every phase has `status: complete`, {{INVOKE:phase-implementer for Gate 5 to run the spec's full-suite verification commands and produce the PR description}} (the implementer body handles this case differently from
 Gate 3 — see `agents/phase-implementer/body.md`).
 
 The implementer runs the spec's Gate 5 verification commands, applies
@@ -412,3 +407,33 @@ You return control to the developer when:
 
 Otherwise, you maintain control and continue dispatching to the next
 gate's agent.
+
+## Engrams context (when available)
+
+If the `mcp__engrams__*` tools are in your tool list, use them as described below.
+If they are not available, skip this section entirely — the pipeline works without them.
+
+**At Gate 0, after reading `AGENTS.md` and before any pipeline work:**
+
+1. Read `.pilot/config.json` to get `engrams_workspace_id`. Use this value as
+   `workspace_id` for every subsequent Engrams call.
+
+2. Load cross-cutting context (call once; pass relevant context to subagents via
+   delegation prompts — do NOT re-fetch per phase):
+   - `mcp__engrams__get_product_context(workspace_id=<id>)`
+   - `mcp__engrams__get_active_context(workspace_id=<id>)`
+   - `mcp__engrams__get_system_patterns(workspace_id=<id>)`
+
+3. Governance pre-check before any pipeline work:
+   - `mcp__engrams__tool_check_planned_action(workspace_id=<id>, action_description=<spec summary>, tags=[...])`
+   - If `blocked=true`, STOP and report to the developer. Do not proceed.
+
+**When the pipeline completes (Gate 5 passes):**
+
+Log architectural decisions discovered during execution:
+
+- `mcp__engrams__log_decision(workspace_id=<id>, summary=..., rationale=..., tags=[...])`
+- Only log decisions that are genuinely architectural — not implementation details.
+
+**CRITICAL:** Do NOT call `log_progress` on Engrams. Phase execution state lives
+exclusively in `specs/<stem>.progress.json`. Engrams is for cross-cutting knowledge only.

@@ -339,11 +339,34 @@ Full-suite verification (Gate 5):
   confirm redirect with `?next=` param preserved.
 ```
 
+When the spec includes acceptance criteria with user-visible `Then` clauses
+(rendered text, form state, navigation, visibility), the Verification
+strategy should include `agent-browser` commands for browser verification.
+These can appear in Gate 3 (per-phase) or Gate 5 (full-suite), depending
+on whether the UI behavior is phase-scoped or cross-phase.
+
+Example browser verification commands:
+
+```
+agent-browser open http://localhost:5173
+agent-browser pushstate /patients
+agent-browser wait --load networkidle
+agent-browser snapshot -i
+agent-browser get text @e1
+agent-browser close
+```
+
+See `.pilot/rules/agent-browser.md` for the full command reference.
+
 **Spec-reviewer checks:**
 - Both Gate 3 and Gate 5 command lists are non-empty
 - Commands look syntactically plausible (no `TODO`s, no placeholder text)
 - At least one Gate 5 step references manual verification if the feature
   has user-facing behavior
+- Feature has user-facing ACs (any `Then` clause describing rendered
+  content, navigation, form state, or visibility) but Verification
+  strategy contains no `agent-browser` commands → `moderate`, category
+  `verify-no-browser`
 
 ---
 

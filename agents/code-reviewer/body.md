@@ -49,14 +49,15 @@ You check the diff against the six categories defined in
 `protocols/self-review.md`. Each has a clear question. Read the full
 protocol; the summary here is for reference.
 
-| Category               | Question                                                    | Default severity |
-|------------------------|-------------------------------------------------------------|------------------|
-| `invariant-violation`  | Does this change violate any `AGENTS.md` invariant?         | severe           |
-| `convention-drift`     | Does this change follow `rules/` conventions?               | moderate         |
-| `missing-test`         | Does new behavior have a test?                              | moderate         |
-| `unstated-assumption`  | Does this change assume something unstated?                 | moderate         |
-| `quality-smell`        | Would an experienced reviewer push back in a PR?            | minor            |
-| `acceptance-gap`       | Does the phase actually satisfy its AC IDs?                 | severe           |
+| Category                       | Question                                            | Default severity |
+| ------------------------------ | --------------------------------------------------- | ---------------- |
+| `invariant-violation`          | Does this change violate any `AGENTS.md` invariant? | severe           |
+| `convention-drift`             | Does this change follow `rules/` conventions?       | moderate         |
+| `missing-test`                 | Does new behavior have a test?                      | moderate         |
+| `unstated-assumption`          | Does this change assume something unstated?         | moderate         |
+| `quality-smell`                | Would an experienced reviewer push back in a PR?    | minor            |
+| `acceptance-gap`               | Does the phase actually satisfy its AC IDs?         | severe           |
+| `missing-browser-verification` | Does a UI-touching phase lack browser checks?       | moderate         |
 
 Severity adjustments are described in `protocols/self-review.md`. Read
 them before you grade — getting severity wrong matters more than
@@ -177,6 +178,19 @@ For each AC ID in the phase's `acceptance` array:
 
 Severity: `severe`. The phase claims complete; if it doesn't
 actually meet the AC IDs it claimed, it isn't complete.
+
+#### `missing-browser-verification`
+
+When a phase's `files_touched` includes frontend files (`.tsx`, `.ts`
+under `frontend/src/`) and its `acceptance` references ACs with
+user-visible `Then` clauses, but its `verification` array has no
+`agent-browser` commands:
+
+Flag it. The phase may be relying entirely on unit tests for behavior
+that should also be verified in the browser.
+
+Severity: `moderate`. Downgrade to `minor` if the UI behavior is
+fully covered by Vitest/Testing Library tests in the diff.
 
 ### Step 4: Write findings
 
@@ -326,3 +340,24 @@ is updated, you're done. The orchestrator reads the findings and:
 You do not loop back. A re-invoked implementer addresses your
 findings; if the orchestrator wants Gate 4 re-run after the fix,
 that is a fresh invocation of you on the new diff.
+
+## Engrams context (when available)
+
+If the `mcp__engrams__*` tools are in your tool list, use them as described below.
+If they are not available, skip this section entirely — the pipeline works without them.
+
+**Before reviewing, query for relevant prior decisions:**
+
+1. Read `.pilot/config.json` to get `engrams_workspace_id`.
+2. `mcp__engrams__get_decisions(workspace_id=<id>, tags_filter_include_any=[<relevant tags>], limit=5)`
+
+Use findings to inform pattern conformity checks — a prior decision may establish
+the correct pattern for something you'd otherwise flag as a violation.
+
+**After reviewing, if you observe a new cross-cutting pattern** (not already in
+`agent-memory/code-reviewer/` and not already in Engrams decisions), log it:
+
+- `mcp__engrams__log_system_pattern(workspace_id=<id>, name=..., description=..., tags=[...])`
+
+Do NOT log findings that are phase-specific or one-off. Engrams patterns are for
+observations that should inform future specs and reviews across the whole project.

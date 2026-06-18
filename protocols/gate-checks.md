@@ -104,6 +104,27 @@ Every retry consumes tokens. The retry ladder is deliberately capped at
 phases prone to retry-ladder exhaustion is a spec quality problem; flag
 it in code-reviewer findings so future spec authoring improves.
 
+### Browser verification at Gate 3
+
+When a phase's `verification` array includes `agent-browser` commands,
+the implementing agent runs them after the standard verification commands.
+Browser commands follow the same pass/fail/retry contract as any other
+verification command:
+
+- Exit zero → pass
+- Non-zero exit → enter the retry ladder
+
+Before running browser commands, the agent must ensure:
+1. The frontend dev server is running on `localhost:5173`
+2. The backend dev server is running on `localhost:4000`
+3. No prior `agent-browser` session is dangling (`agent-browser close --all`)
+
+After browser verification, always close the session:
+`agent-browser close`
+
+See `.pilot/rules/agent-browser.md` for command reference and
+`.pilot/rules/ui-verification.md` for the verification SOP.
+
 ---
 
 ## Gate 4: self-review

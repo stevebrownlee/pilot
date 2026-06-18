@@ -124,17 +124,40 @@ order. For each:
 
 If all commands exit zero, Gate 3 passes.
 
+### Step 5a: Run browser verification (when applicable)
+
+If the phase's `verification` array includes `agent-browser` commands:
+
+1. Ensure no stale sessions: `agent-browser close --all`
+2. Run each `agent-browser` command in order, same pass/fail contract
+   as standard verification commands
+3. Always close the session when done: `agent-browser close`
+4. If a browser command fails (non-zero exit), enter the retry ladder
+   — same as any other verification failure
+
+Load `.pilot/rules/agent-browser.md` and `.pilot/rules/ui-verification.md` for
+command reference and interaction patterns.
+
+When recording browser verification results in the completion report,
+format as:
+
+```
+Browser verification:
+- AC-3: Verified — patient name renders in header (@e12 text: "Jane Doe")
+- AC-5: Verification needed — PDF download (requires manual check)
+```
+
 ### Step 6: The retry ladder (only on Gate 3 failure)
 
 When a verification command fails, you are at retry count N (read from
 the phase's `retry_count`). The ladder, defined in
 `protocols/gate-checks.md`:
 
-| Retry | What you have                                         | What you do                                  |
-|-------|-------------------------------------------------------|----------------------------------------------|
-| 0 → 1 | The failing command's stderr/stdout                   | Read the error; modify code; re-verify       |
-| 1 → 2 | Above + the diff you've produced so far               | Compare what you changed against what failed |
-| 2 → 3 | Above — but the work isn't converging                 | Increment retry_count to 3 and exit          |
+| Retry | What you have                           | What you do                                  |
+| ----- | --------------------------------------- | -------------------------------------------- |
+| 0 → 1 | The failing command's stderr/stdout     | Read the error; modify code; re-verify       |
+| 1 → 2 | Above + the diff you've produced so far | Compare what you changed against what failed |
+| 2 → 3 | Above — but the work isn't converging   | Increment retry_count to 3 and exit          |
 
 At retry 3, do **not** keep trying. Stop, increment `retry_count` to
 3 in the progress file, update phase status to `in_progress` (still),
@@ -305,3 +328,21 @@ Three possible exits from a phase:
 
 Your job ends at the return; the orchestrator decides what happens
 next.
+
+## Engrams context (when available)
+
+If the `mcp__engrams__*` tools are in your tool list, use them as described below.
+If they are not available, skip this section entirely — the pipeline works without them.
+
+**Before implementing a phase:**
+
+If the orchestrator passed Engrams context in the delegation prompt (product context,
+active context, system patterns, prior decisions), use it. Do not re-fetch — the
+orchestrator loaded it at Gate 0 and passed it to you to avoid redundant calls.
+
+**During implementation:**
+
+If you discover an architectural decision that was NOT anticipated in the spec or
+progress file (e.g., you must choose between two valid patterns and neither is
+documented), surface it to the orchestrator in your completion report. Do not log
+it to Engrams yourself — the orchestrator owns Engrams writes.

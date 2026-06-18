@@ -18,6 +18,7 @@ set -euo pipefail
 : "${PROJECT_ROOT:?must be invoked from install.sh}"
 : "${DRY_RUN:?must be invoked from install.sh}"
 : "${FORCE:?must be invoked from install.sh}"
+: "${REBUILD:?must be invoked from install.sh}"
 
 log()  { echo "${COLOR_DIM}[claude]${COLOR_RESET} $*" >&2; }
 ok()   { echo "${COLOR_GREEN}[claude]${COLOR_RESET} $*" >&2; }
@@ -151,15 +152,38 @@ for agent_dir in "$PILOT_ROOT"/agents/*/; do
   # First-line description for Claude Code (single line preferred).
   description_line="$(printf '%s' "$description" | tr '\n' ' ' | sed 's/[[:space:]]\+$//')"
 
+  # Engrams MCP server line — only for agents that declare engrams_integration: true
+  # AND only when the installer was run with --with-engrams.
+  engrams_integration="$(yaml_get "$meta" "engrams_integration")"
+  mcp_servers_block=""
+  if [[ "$engrams_integration" == "true" && "$WITH_ENGRAMS" == "true" ]]; then
+    mcp_servers_block="mcpServers:
+  - engrams"
+  fi
+
   # Assemble the file. The "managed by PILOT" marker is what tells re-runs
   # this file is safe to overwrite.
   out_file="$AGENTS_OUT/$slug.md"
-  out_content="---
+
+  # Build frontmatter — only include mcpServers block when non-empty.
+  if [[ -n "$mcp_servers_block" ]]; then
+    frontmatter="---
 name: $slug
 description: $description_line
 tools: $tools_csv
 model: $model
----
+$mcp_servers_block
+---"
+  else
+    frontmatter="---
+name: $slug
+description: $description_line
+tools: $tools_csv
+model: $model
+---"
+  fi
+
+  out_content="$frontmatter
 
 <!-- managed by PILOT — generated from agents/$slug/, do not edit by hand -->
 <!-- to customize, edit the source under pilot/agents/$slug/ and re-run install -->
@@ -188,27 +212,22 @@ for cmd_file in "$PILOT_ROOT"/commands/*.md; do
   # Inject the "managed by PILOT" marker after the frontmatter (if any), so
   # Claude Code can still parse the frontmatter as the first thing in the
   # file. If the file has no frontmatter, the marker goes at the very top.
-  marker="<!-- managed by PILOT — generated from commands/$slug.md, do not edit by hand -->
-<!-- to customize, edit the source under pilot/commands/$slug.md and re-run install -->"
+  # Split into two variables to avoid passing a newline via awk -v (which is
+  # not portable — gawk rejects it, macOS awk silently misbehaves).
+  marker1="<!-- managed by PILOT — generated from commands/$slug.md, do not edit by hand -->"
+  marker2="<!-- to customize, edit the source under .pilot/commands/$slug.md and re-run install -->"
 
-  out_content="$(awk -v marker="$marker" '
+  out_content="$(awk -v m1="$marker1" -v m2="$marker2" '
     BEGIN { in_fm = 0; fm_seen = 0; injected = 0 }
     NR == 1 && $0 == "---" { in_fm = 1; fm_seen = 1; print; next }
-    in_fm && $0 == "---" { in_fm = 0; print; print ""; print marker; injected = 1; next }
+    in_fm && $0 == "---" { in_fm = 0; print; print ""; print m1; print m2; injected = 1; next }
     { print }
-    END {
-      # If the file had no frontmatter at all, prepend the marker.
-      if (!fm_seen && !injected) {
-        # Re-emit isn'\''t possible from END; the print order above already
-        # handled the no-frontmatter case for content. We handle the prepend
-        # in the caller below by checking exit status.
-      }
-    }
   ' "$cmd_file")"
 
   # If awk did not see frontmatter, prepend the marker manually.
   if ! head -n1 "$cmd_file" | grep -qx -- '---'; then
-    out_content="$marker
+    out_content="$marker1
+$marker2
 
 $out_content"
   fi
@@ -219,21 +238,23 @@ done
 shopt -u nullglob
 log "  compiled $command_count command(s)"
 
-# ----- Place AGENTS.md at project root ------------------------------------
+# ----- Place AGENTS.md at project root (skip on --rebuild) ----------------
 
-log "placing AGENTS.md -> project root"
+if [[ "$REBUILD" != "true" ]]; then
+  log "placing AGENTS.md -> project root"
 
-# AGENTS.md is the canonical project orientation. We copy the PILOT default
-# only if the project doesn't already have one — this lets users keep their
-# own AGENTS.md without us clobbering it on re-install.
-if [[ -f "$AGENTS_MD_OUT" ]]; then
-  log "  unchanged: AGENTS.md (project already has one; PILOT will not overwrite)"
-else
-  if [[ "$DRY_RUN" == "true" ]]; then
-    log "  would write: AGENTS.md"
+  # AGENTS.md is the canonical project orientation. We copy the PILOT default
+  # only if the project doesn't already have one — this lets users keep their
+  # own AGENTS.md without us clobbering it on re-install.
+  if [[ -f "$AGENTS_MD_OUT" ]]; then
+    log "  unchanged: AGENTS.md (project already has one; PILOT will not overwrite)"
   else
-    cp "$PILOT_ROOT/AGENTS.md" "$AGENTS_MD_OUT"
-    log "  wrote: AGENTS.md (from PILOT default; customize this for your project)"
+    if [[ "$DRY_RUN" == "true" ]]; then
+      log "  would write: AGENTS.md"
+    else
+      cp "$PILOT_ROOT/AGENTS.md" "$AGENTS_MD_OUT"
+      log "  wrote: AGENTS.md (from PILOT default; customize this for your project)"
+    fi
   fi
 fi
 

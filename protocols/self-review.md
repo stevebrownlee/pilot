@@ -152,6 +152,22 @@ Reviewer flags the gap with the AC ID:
 doesn't actually meet the AC IDs it claimed, it isn't complete. Sending
 the phase back to the implementer is correct.
 
+### `missing-browser-verification`
+
+> Does this phase touch frontend files and satisfy user-visible ACs,
+> but have no browser verification in its `verification` array?
+
+When a phase's `files_touched` includes frontend files (`.tsx`, `.ts`
+under `frontend/src/`) and its `acceptance` references ACs with
+user-visible `Then` clauses, but its `verification` array has no
+`agent-browser` commands:
+
+Flag it. The phase may be relying entirely on unit tests for behavior
+that should also be verified in the browser.
+
+Severity: `moderate`. Downgrade to `minor` if the UI behavior is
+fully covered by Vitest/Testing Library tests in the diff.
+
 ---
 
 ## The finding format
